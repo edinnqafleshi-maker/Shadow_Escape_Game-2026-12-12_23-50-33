@@ -5,8 +5,11 @@ using UnityEngine.InputSystem;
 
 public sealed class ShadowEscapePrototype : MonoBehaviour
 {
+    private const int MaximumLevels = 100;
     private const int BaseCellCount = 7;
-    private const int MaximumCellCount = 11;
+    private const int MaximumCellCount = 15;
+    private const int LevelsPerMazeSize = 8;
+    private const int MaximumTrapCount = 12;
     private const float CellSize = 3f;
     private const float WallHeight = 3f;
     private const int KeyCount = 3;
@@ -223,10 +226,11 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
         shadow = null;
         exitCollider = null;
         exitRenderer = null;
-        cellCount = Mathf.Min(BaseCellCount + (levelIndex - 1) * 2, MaximumCellCount);
+        var mazeSizeStep = (levelIndex - 1) / LevelsPerMazeSize;
+        cellCount = Mathf.Min(BaseCellCount + mazeSizeStep * 2, MaximumCellCount);
         gridSize = cellCount * 2 + 1;
-        trapCount = 3 + levelIndex - 1;
-        shadowMoveSpeed = 3.4f + (levelIndex - 1) * 0.65f;
+        trapCount = Mathf.Min(3 + (levelIndex - 1) / 10, MaximumTrapCount);
+        shadowMoveSpeed = Mathf.Min(3.4f + (levelIndex - 1) * 0.035f, 6.2f);
         discoveredCells = new bool[gridSize, gridSize];
         collectedKeys = 0;
         collectedRelics = 0;
@@ -373,7 +377,8 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
     private void DrawGameHud()
     {
         GUI.Box(new Rect(18, 18, 340, 186), GUIContent.none);
-        GUI.Label(new Rect(32, 24, 290, 28), "SHADOW ESCAPE  |  NIVELI " + levelIndex + " / 3", hudStyle);
+        GUI.Label(new Rect(32, 24, 290, 28),
+            "SHADOW ESCAPE  |  NIVELI " + levelIndex + " / " + MaximumLevels, hudStyle);
         GUI.Label(new Rect(32, 53, 290, 23), "Celesat: " + collectedKeys + " / " + KeyCount, hudStyle);
         GUI.Label(new Rect(32, 77, 290, 23), "Kristale: " + collectedRelics + " / " + RelicCount, hudStyle);
         GUI.Label(new Rect(32, 101, 290, 23), "Shendeti: " + new string('|', playerHealth) + new string('-', MaxHealth - playerHealth), hudStyle);
@@ -574,7 +579,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
         switch (gameState)
         {
             case GameState.MainMenu:
-                subtitle = "TRE HARTA. TRE CELESA. NJE HIJE QE TE GJURMON.";
+                subtitle = "100 NIVELE. TRE CELESA. NJE HIJE QE TE GJURMON.";
                 description = showControls
                     ? "WASD leviz  |  Mouse shiko  |  Shift vrapo\nSpace kerce  |  F ndiz/fik fenerin  |  Esc pauze\nMblidh 3 celesa per te hapur daljen.\nKristalet jane sekrete opsionale."
                     : "Eksploro korridoret, gjej celesat dhe arratisu.\nMblidh kristalet e lashta dhe mos lejo hijen te te kape.";
@@ -583,7 +588,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
                 break;
             case GameState.Paused:
                 title = "LOJA NE PAUZE";
-                subtitle = "NIVELI " + levelIndex + " / 3  |  KOHA " + FormatTime(levelTime);
+                subtitle = "NIVELI " + levelIndex + " / " + MaximumLevels + "  |  KOHA " + FormatTime(levelTime);
                 description = "Merr fryme. Hija pret ne erresire.";
                 firstButton = "Vazhdo";
                 secondButton = "Rifillo nivelin";
@@ -591,16 +596,18 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
             case GameState.LevelComplete:
                 title = "NIVELI " + levelIndex + " U KALUA";
                 subtitle = "KOHA: " + FormatTime(levelTime) + "  |  KRISTALE: " + collectedRelics + " / " + RelicCount;
-                description = levelIndex < 3
-                    ? "Porta tjeter te pret. Labirinti zgjerohet dhe hija shpejtohet."
-                    : "Edhe nje porte ndan arratisjen nga nata.";
-                firstButton = "Vazhdo ne nivelin " + (levelIndex + 1);
+                description = levelIndex < MaximumLevels
+                    ? "Porta tjeter te pret. Labirinti dhe rreziqet shtohen gradualisht."
+                    : "Arrite ne fund te fushates. Edhe nje porte te ndan nga liria.";
+                firstButton = levelIndex < MaximumLevels
+                    ? "Vazhdo ne nivelin " + (levelIndex + 1)
+                    : "Perfundo fushaten";
                 secondButton = "Riluaj nivelin";
                 break;
             case GameState.GameComplete:
                 title = "U ARRATISE!";
                 subtitle = "E KALOVE TE GJITHE LABIRINTIN";
-                description = "Tri nivele, celesat u gjeten dhe hija u la pas.\nKoha e nivelit te fundit: " + FormatTime(levelTime);
+                description = "I kalove te 100 nivelet dhe e mposhte hijen.\nKristale ne nivelin e fundit: " + collectedRelics + " / " + RelicCount;
                 firstButton = "Luaj perseri";
                 secondButton = "Kthehu te titulli";
                 break;
@@ -1492,7 +1499,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
 
         if (unlocked)
         {
-            gameState = levelIndex >= 3 ? GameState.GameComplete : GameState.LevelComplete;
+            gameState = levelIndex >= MaximumLevels ? GameState.GameComplete : GameState.LevelComplete;
             UnlockCursor();
         }
         else if (levelTime >= statusMessageUntil)
