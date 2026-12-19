@@ -30,6 +30,9 @@ reveal unexplored rooms or undiscovered collectibles.
 | R | Restart the campaign |
 | Enter | Continue to the next level or restart after the campaign |
 
+The maze is completely dark outside the flashlight beam. The map only appears
+and reveals nearby passages while the flashlight is on.
+
 ## Build for Windows
 
 The start scene is already included in the Unity build settings. In Unity, open

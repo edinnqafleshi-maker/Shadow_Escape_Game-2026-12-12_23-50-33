@@ -33,6 +33,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
     private Camera playerCamera;
     private Transform cameraTransform;
     private Light flashlight;
+    private int playerCameraCullingMask;
     private BoxCollider exitCollider;
     private Renderer exitRenderer;
     private Material exitLockedMaterial;
@@ -52,6 +53,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
     private Material wallMaterial;
     private Material floorMaterial;
     private Material trimMaterial;
+    private Material ceilingMaterial;
     private Material keyMaterial;
     private Material portalMaterial;
     private Material shadowMaterial;
@@ -61,6 +63,10 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
     private Material trapActiveMaterial;
     private Material relicMaterial;
     private Material torchMaterial;
+    private Texture2D wallTexture;
+    private Texture2D floorTexture;
+    private Texture2D wallNormalTexture;
+    private Texture2D floorNormalTexture;
     private GUIStyle titleStyle;
     private GUIStyle subtitleStyle;
     private GUIStyle bodyStyle;
@@ -113,6 +119,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
         Destroy(wallMaterial);
         Destroy(floorMaterial);
         Destroy(trimMaterial);
+        Destroy(ceilingMaterial);
         Destroy(keyMaterial);
         Destroy(portalMaterial);
         Destroy(exitOpenMaterial);
@@ -123,6 +130,10 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
         Destroy(trapActiveMaterial);
         Destroy(relicMaterial);
         Destroy(torchMaterial);
+        Destroy(wallTexture);
+        Destroy(floorTexture);
+        Destroy(wallNormalTexture);
+        Destroy(floorNormalTexture);
     }
 
     private void Update()
@@ -178,10 +189,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
         }
 
         if (Keyboard.current.fKey.wasPressedThisFrame && flashlight != null)
-        {
-            flashlightOn = !flashlightOn;
-            flashlight.enabled = flashlightOn;
-        }
+            SetFlashlight(!flashlightOn);
 
         if (Mouse.current != null &&
             Mouse.current.leftButton.wasPressedThisFrame &&
@@ -190,7 +198,8 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
 
         levelTime += Time.deltaTime;
         MovePlayer();
-        UpdateMiniMapExploration();
+        if (flashlightOn)
+            UpdateMiniMapExploration();
         CollectNearbyKeys();
         CollectNearbyRelics();
         UpdateTraps();
@@ -208,7 +217,10 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
 
         if (gameState == GameState.Playing)
         {
-            DrawGameHud();
+            if (flashlightOn)
+                DrawGameHud();
+            else
+                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.blackTexture);
             return;
         }
 
@@ -259,8 +271,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
             characterController.enabled = true;
             cameraTransform.localPosition = new Vector3(0f, 1.62f, 0f);
             cameraTransform.localRotation = Quaternion.identity;
-            flashlightOn = true;
-            flashlight.enabled = true;
+            SetFlashlight(true);
         }
 
         CreateKeys();
@@ -467,7 +478,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
 
     private void DrawMiniMap()
     {
-        if (miniMapTexture == null || Screen.width < 900)
+        if (!flashlightOn || miniMapTexture == null || Screen.width < 900)
             return;
 
         var panel = new Rect(Screen.width - 210f, 18f, 192f, 210f);
@@ -700,25 +711,147 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
 
     private void BuildMaterials()
     {
-        wallMaterial = CreateMaterial("Wall", new Color(0.13f, 0.16f, 0.22f));
-        floorMaterial = CreateMaterial("Floor", new Color(0.055f, 0.07f, 0.095f));
-        trimMaterial = CreateMaterial("Stone trim", new Color(0.22f, 0.27f, 0.34f));
-        keyMaterial = CreateMaterial("Key glow", new Color(1f, 0.65f, 0.08f), new Color(1f, 0.42f, 0.025f));
-        portalMaterial = CreateMaterial("Exit portal", new Color(0.65f, 0.08f, 0.12f), new Color(0.8f, 0.015f, 0.025f));
+        wallMaterial = CreateMaterial("Weathered sandstone", Color.white);
+        floorMaterial = CreateMaterial("Worn flagstone", Color.white);
+        trimMaterial = CreateMaterial("Carved stone trim", new Color(0.52f, 0.49f, 0.43f));
+        ceilingMaterial = CreateMaterial("Shadowed stone ceiling", new Color(0.32f, 0.35f, 0.4f));
+        keyMaterial = CreateMaterial("Key", new Color(1f, 0.65f, 0.08f));
+        portalMaterial = CreateMaterial("Exit portal", new Color(0.65f, 0.08f, 0.12f));
         exitLockedMaterial = portalMaterial;
-        exitOpenMaterial = CreateMaterial("Open exit", new Color(0.08f, 0.9f, 0.45f), new Color(0.02f, 1f, 0.24f));
+        exitOpenMaterial = CreateMaterial("Open exit", new Color(0.08f, 0.9f, 0.45f));
         shadowMaterial = CreateMaterial("Shadow body", new Color(0.035f, 0.025f, 0.055f));
-        shadowEyeMaterial = CreateMaterial("Shadow eyes", new Color(0.8f, 0.025f, 0.055f),
-            new Color(1f, 0.01f, 0.025f));
+        shadowEyeMaterial = CreateMaterial("Shadow eyes", new Color(0.8f, 0.025f, 0.055f));
         trapSafeMaterial = CreateMaterial("Trap dormant", new Color(0.18f, 0.12f, 0.14f));
-        trapWarningMaterial = CreateMaterial("Trap warning", new Color(1f, 0.35f, 0.04f),
-            new Color(0.8f, 0.16f, 0.01f));
-        trapActiveMaterial = CreateMaterial("Trap active", new Color(1f, 0.06f, 0.035f),
-            new Color(1f, 0.015f, 0.005f));
-        relicMaterial = CreateMaterial("Ancient crystal", new Color(0.08f, 0.82f, 1f),
-            new Color(0.015f, 0.52f, 1f));
-        torchMaterial = CreateMaterial("Blue torch flame", new Color(0.32f, 0.75f, 1f),
-            new Color(0.12f, 0.54f, 1f));
+        trapWarningMaterial = CreateMaterial("Trap warning", new Color(1f, 0.35f, 0.04f));
+        trapActiveMaterial = CreateMaterial("Trap active", new Color(1f, 0.06f, 0.035f));
+        relicMaterial = CreateMaterial("Ancient crystal", new Color(0.08f, 0.82f, 1f));
+        torchMaterial = CreateMaterial("Amber torch flame", new Color(1f, 0.48f, 0.16f));
+
+        wallTexture = CreateMasonryTexture("Sandstone blocks", 128, 4,
+            new Color(0.47f, 0.43f, 0.36f), new Color(0.22f, 0.21f, 0.2f), 317);
+        floorTexture = CreateMasonryTexture("Worn floor tiles", 128, 4,
+            new Color(0.38f, 0.4f, 0.4f), new Color(0.16f, 0.18f, 0.19f), 941);
+        wallNormalTexture = CreateStoneNormalTexture("Sandstone normal", 128, 5.5f, 0.8f);
+        floorNormalTexture = CreateStoneNormalTexture("Flagstone normal", 128, 7f, 1.05f);
+
+        ApplyStoneSurface(wallMaterial, wallTexture, wallNormalTexture, 0.22f);
+        ApplyStoneSurface(floorMaterial, floorTexture, floorNormalTexture, 0.16f);
+        ApplyStoneSurface(ceilingMaterial, wallTexture, wallNormalTexture, 0.12f);
+        ApplyStoneSurface(trimMaterial, wallTexture, wallNormalTexture, 0.28f);
+    }
+
+    private Texture2D CreateMasonryTexture(
+        string textureName,
+        int size,
+        int blocksPerSide,
+        Color stoneColor,
+        Color mortarColor,
+        int seed)
+    {
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
+        {
+            name = textureName,
+            wrapMode = TextureWrapMode.Repeat,
+            filterMode = FilterMode.Trilinear,
+            anisoLevel = 4
+        };
+        var blockSize = size / blocksPerSide;
+        var random = new System.Random(seed);
+        var blockShades = new float[blocksPerSide * blocksPerSide];
+        for (var i = 0; i < blockShades.Length; i++)
+            blockShades[i] = 0.78f + (float)random.NextDouble() * 0.34f;
+
+        var pixels = new Color[size * size];
+        for (var y = 0; y < size; y++)
+        {
+            var blockY = y / blockSize;
+            var localY = y % blockSize;
+            var rowOffset = blockY % 2 == 0 ? 0 : blockSize / 2;
+
+            for (var x = 0; x < size; x++)
+            {
+                var shiftedX = (x + rowOffset) % size;
+                var blockX = shiftedX / blockSize;
+                var localX = shiftedX % blockSize;
+                if (localX < 2 || localY < 2)
+                {
+                    pixels[y * size + x] = mortarColor;
+                    continue;
+                }
+
+                var noise = Mathf.PerlinNoise(x * 0.075f + seed, y * 0.075f + seed);
+                var shade = blockShades[blockY * blocksPerSide + blockX] *
+                            (0.86f + noise * 0.25f);
+                var color = stoneColor * shade;
+                color.a = 1f;
+                pixels[y * size + x] = color;
+            }
+        }
+
+        texture.SetPixels(pixels);
+        texture.Apply(true, false);
+        return texture;
+    }
+
+    private Texture2D CreateStoneNormalTexture(string textureName, int size, float detailScale, float strength)
+    {
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
+        {
+            name = textureName,
+            wrapMode = TextureWrapMode.Repeat,
+            filterMode = FilterMode.Trilinear,
+            anisoLevel = 4
+        };
+        var heights = new float[size * size];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+                heights[y * size + x] = Mathf.PerlinNoise(x * detailScale / size, y * detailScale / size);
+        }
+
+        var pixels = new Color[size * size];
+        for (var y = 0; y < size; y++)
+        {
+            var previousY = (y + size - 1) % size;
+            var nextY = (y + 1) % size;
+            for (var x = 0; x < size; x++)
+            {
+                var previousX = (x + size - 1) % size;
+                var nextX = (x + 1) % size;
+                var horizontal = heights[y * size + nextX] - heights[y * size + previousX];
+                var vertical = heights[nextY * size + x] - heights[previousY * size + x];
+                var normal = new Vector3(-horizontal * strength, -vertical * strength, 1f).normalized;
+                pixels[y * size + x] = new Color(
+                    normal.x * 0.5f + 0.5f,
+                    normal.y * 0.5f + 0.5f,
+                    normal.z * 0.5f + 0.5f,
+                    1f);
+            }
+        }
+
+        texture.SetPixels(pixels);
+        texture.Apply(true, false);
+        return texture;
+    }
+
+    private void ApplyStoneSurface(Material material, Texture2D albedo, Texture2D normal, float smoothness)
+    {
+        var albedoProperty = material.HasProperty("_BaseMap") ? "_BaseMap" : "_MainTex";
+        if (material.HasProperty(albedoProperty))
+            material.SetTexture(albedoProperty, albedo);
+
+        if (material.HasProperty("_BumpMap"))
+        {
+            material.SetTexture("_BumpMap", normal);
+            material.EnableKeyword("_NORMALMAP");
+        }
+
+        if (material.HasProperty("_Smoothness"))
+            material.SetFloat("_Smoothness", smoothness);
+        if (material.HasProperty("_Metallic"))
+            material.SetFloat("_Metallic", 0f);
+
+        material.enableInstancing = true;
     }
 
     private void BuildMaze()
@@ -731,6 +864,13 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
         floor.transform.position = new Vector3(center, -0.15f, center);
         floor.transform.localScale = new Vector3(gridSize * CellSize, 0.3f, gridSize * CellSize);
         floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
+        floorMaterial.mainTextureScale = Vector2.one * gridSize;
+
+        var ceiling = CreatePrimitive("Maze Ceiling", PrimitiveType.Cube, mazeRoot);
+        ceiling.transform.position = new Vector3(center, WallHeight + 0.18f, center);
+        ceiling.transform.localScale = new Vector3(gridSize * CellSize, 0.36f, gridSize * CellSize);
+        ceiling.GetComponent<Renderer>().sharedMaterial = ceilingMaterial;
+        ceilingMaterial.mainTextureScale = Vector2.one * gridSize;
 
         for (var z = 0; z < gridSize; z++)
         {
@@ -790,15 +930,6 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
                     flame.GetComponent<Renderer>().sharedMaterial = torchMaterial;
                     flame.GetComponent<Collider>().enabled = false;
 
-                    var lightObject = new GameObject("Torch glow");
-                    lightObject.transform.SetParent(torch, false);
-                    lightObject.transform.localPosition = new Vector3(0f, 0.16f, 0.22f);
-                    var light = lightObject.AddComponent<Light>();
-                    light.type = LightType.Point;
-                    light.color = new Color(0.25f, 0.62f, 1f);
-                    light.intensity = 1.5f;
-                    light.range = 8f;
-                    light.shadows = LightShadows.None;
                     torchCount++;
                     break;
                 }
@@ -917,18 +1048,17 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
     private void ConfigureLighting()
     {
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.13f, 0.16f, 0.23f);
+        RenderSettings.ambientLight = Color.black;
+        RenderSettings.ambientIntensity = 0f;
+        RenderSettings.reflectionIntensity = 0f;
         RenderSettings.fog = true;
-        RenderSettings.fogColor = new Color(0.035f, 0.045f, 0.07f);
+        RenderSettings.fogColor = Color.black;
         RenderSettings.fogMode = FogMode.Exponential;
-        RenderSettings.fogDensity = 0.018f;
+        RenderSettings.fogDensity = 0.022f;
 
         var directionalLight = GetComponent<Light>();
         if (directionalLight != null)
-        {
-            directionalLight.color = new Color(0.55f, 0.65f, 1f);
-            directionalLight.intensity = 0.35f;
-        }
+            directionalLight.enabled = false;
     }
 
     private void CreatePlayer()
@@ -956,7 +1086,10 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
         cameraTransform.SetParent(player, false);
         cameraTransform.localPosition = new Vector3(0f, 1.62f, 0f);
         cameraTransform.localRotation = Quaternion.identity;
+        playerCamera.clearFlags = CameraClearFlags.SolidColor;
+        playerCamera.backgroundColor = Color.black;
         playerCamera.fieldOfView = 76f;
+        playerCameraCullingMask = playerCamera.cullingMask;
 
         var flashlightObject = new GameObject("Flashlight");
         flashlightObject.transform.SetParent(cameraTransform, false);
@@ -964,10 +1097,18 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
         flashlight = flashlightObject.AddComponent<Light>();
         flashlight.type = LightType.Spot;
         flashlight.color = new Color(0.72f, 0.82f, 1f);
-        flashlight.intensity = 12f;
-        flashlight.range = 18f;
-        flashlight.spotAngle = 78f;
-        flashlight.shadows = LightShadows.None;
+        flashlight.intensity = 1500f;
+        flashlight.range = 22f;
+        flashlight.spotAngle = 72f;
+        flashlight.shadows = LightShadows.Soft;
+    }
+
+    private void SetFlashlight(bool enabled)
+    {
+        flashlightOn = enabled;
+        flashlight.enabled = enabled;
+        if (playerCamera != null)
+            playerCamera.cullingMask = enabled ? playerCameraCullingMask : 0;
     }
 
     private void CreateKeys()
@@ -1562,7 +1703,7 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
         return gameObject;
     }
 
-    private Material CreateMaterial(string name, Color color, Color? emission = null)
+    private Material CreateMaterial(string name, Color color)
     {
         var shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null)
@@ -1575,12 +1716,6 @@ public sealed class ShadowEscapePrototype : MonoBehaviour
             name = name,
             color = color
         };
-
-        if (emission.HasValue && material.HasProperty("_EmissionColor"))
-        {
-            material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor", emission.Value);
-        }
 
         return material;
     }
